@@ -28,7 +28,7 @@
 err_t s2if_linkoutput(struct netif *nif, struct pbuf *p)
 {
     struct Sana2If *s2i = nif->state;
-    PERF_T0(t_out);
+    PERF_T0(&ns_perf, t_out);
 
     if (s2i->s2i_TxDown)
         return ERR_IF; /* teardown: the pump (the reply port) is going away */
@@ -153,7 +153,7 @@ void sana2if_tx_flush(struct Sana2If *s2i)
     s2i->s2i_TxStagedTail = &s2i->s2i_TxStagedHead;
     s2i->s2i_TxFlushPending = FALSE;
 
-    PERF_T0(t_sub);
+    PERF_T0(&ns_perf, t_sub);
     while (req != NULL)
     {
         struct S2TxReq *next = req->stx_Next;

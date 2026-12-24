@@ -1,0 +1,32 @@
+# Numbers from 0x80000000 on that are no peripheral's address: <file> <value> <reason>.
+# Read by emu68-common/scripts/address-literal-check.py, which the stack's build runs.
+
+lwip/ *                             upstream's sources, which know no hardware
+port/amiga/rx_gro.c 0x80000000      the sign bit of a difference of TCP sequence numbers
+src/bsdsocket/sb_inet.c 0x80000000  the class bits of an IPv4 address
+src/bsdsocket/sb_inet.c 0xC0000000  the class bits of an IPv4 address
+src/bsdsocket/sb_inet.c 0xE0000000  the class bits of an IPv4 address
+src/bsdsocket/sb_inet.c 0xF0000000  the class bits of an IPv4 address
+src/bsdsocket/sb_inet.c 0xFF000000  the network of a class A IPv4 address
+src/arp/arp.c 0x8024691E            an ioctl code
+src/arp/arp.c 0x80246920            an ioctl code
+src/arp/arp.c 0xC0246926            an ioctl code
+src/arp/arp.c 0xC00C695B            an ioctl code
+src/bsdsocket/sb_base.h 0x8004667D  an ioctl code
+src/bsdsocket/sb_base.h 0x8004667E  an ioctl code
+src/bsdsocket/sb_base.h 0x8024691E  an ioctl code
+src/bsdsocket/sb_base.h 0x80246920  an ioctl code
+src/bsdsocket/sb_base.h 0xC0246926  an ioctl code
+src/bsdsocket/sb_base.h 0xC00C695B  an ioctl code
+src/bsdsocket/sb_base.h 0xC020690D  an ioctl code
+src/bsdsocket/sb_base.h 0xC020690F  an ioctl code
+src/bsdsocket/sb_base.h 0xC0206911  an ioctl code
+src/bsdsocket/sb_base.h 0xC0206912  an ioctl code
+src/bsdsocket/sb_base.h 0xC0086914  an ioctl code
+src/bsdsocket/sb_base.h 0xC0206915  an ioctl code
+src/bsdsocket/sb_base.h 0xC0206917  an ioctl code
+src/bsdsocket/sb_base.h 0xC0206921  an ioctl code
+src/bsdsocket/sb_base.h 0xC0206922  an ioctl code
+src/bsdsocket/sb_base.h 0xC0206923  an ioctl code
+src/bsdsocket/sb_base.h 0xC0086924  an ioctl code
+src/bsdsocket/sb_base.h 0xC0206925  an ioctl code

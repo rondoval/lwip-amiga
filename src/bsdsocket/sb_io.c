@@ -35,7 +35,7 @@ static BOOL sb_send_block(struct SocketBase *base, struct SbSocket *s,
 {
     if (output)
     {
-        PERF_T0(t_out);
+        PERF_T0(&ns_perf, t_out);
         tcp_output(s->pcb.tcp);
         PERF_ADD(&ns_perf, NSP_SEND_OUTPUT, t_out);
     }
@@ -45,7 +45,7 @@ static BOOL sb_send_block(struct SocketBase *base, struct SbSocket *s,
         *ret = sent > 0 ? sent : sb_fail(base, SB_EWOULDBLOCK);
         return FALSE;
     }
-    PERF_T0(t_sleep);
+    PERF_T0(&ns_perf, t_sleep);
     LONG we = sb_wait_to(base, s->sndTimeoMs, tw);
     PERF_ADD(&ns_perf, NSP_SEND_SLEEP, t_sleep);
     if (we != 0)
@@ -71,7 +71,7 @@ static LONG sb_tcp_send(struct SocketBase *base, struct SbSocket *s,
     struct SbTimedWait tw = { 0, FALSE };
     LONG ret;
 
-    PERF_T0(t_lock);
+    PERF_T0(&ns_perf, t_lock);
     netstack_lock();
     PERF_ADD(&ns_perf, NSP_SEND_LOCKWAIT, t_lock);
     base->txSinceBlock = TRUE; /* see sb_rx_awaiting() */
@@ -142,7 +142,7 @@ static LONG sb_tcp_send(struct SocketBase *base, struct SbSocket *s,
         else if (oob)
             wf |= TCP_WRITE_FLAG_URG; /* this chunk carries the urgent byte */
 
-        PERF_T0(t_write);
+        PERF_T0(&ns_perf, t_write);
         err_t r = tcp_write(s->pcb.tcp, buf + sent, (u16_t)chunk, wf);
         PERF_ADD(&ns_perf, NSP_SEND_WRITE, t_write);
         if (r == ERR_MEM)
@@ -169,18 +169,18 @@ static LONG sb_tcp_send(struct SocketBase *base, struct SbSocket *s,
              * waiter arriving right after the check just waits out one
              * more chunk. The loop head re-validates the socket state
              * after the break. */
-            PERF_T0(t_out);
+            PERF_T0(&ns_perf, t_out);
             tcp_output(s->pcb.tcp);
             PERF_ADD(&ns_perf, NSP_SEND_OUTPUT, t_out);
             netstack_unlock();
-            PERF_T0(t_relock);
+            PERF_T0(&ns_perf, t_relock);
             netstack_lock();
             PERF_ADD(&ns_perf, NSP_SEND_LOCKWAIT, t_relock);
         }
     }
     if (s->pcb.tcp != NULL)
     {
-        PERF_T0(t_out);
+        PERF_T0(&ns_perf, t_out);
         tcp_output(s->pcb.tcp);
         PERF_ADD(&ns_perf, NSP_SEND_OUTPUT, t_out);
     }
@@ -295,7 +295,7 @@ static LONG sb_dgram_send(struct SocketBase *base, struct SbSocket *s,
     if (total > 0xFFFF)
         return sb_fail(base, SB_EMSGSIZE);
 
-    PERF_T0(t_lock);
+    PERF_T0(&ns_perf, t_lock);
     netstack_lock();
     PERF_ADD(&ns_perf, NSP_SEND_LOCKWAIT, t_lock);
     /* no destination: valid only on a connected datagram socket - settled
@@ -311,7 +311,7 @@ static LONG sb_dgram_send(struct SocketBase *base, struct SbSocket *s,
     if (room != 0)
         return sb_fail(base, room); /* lock already released */
     base->txSinceBlock = TRUE; /* see sb_rx_awaiting() */
-    PERF_T0(t_send);
+    PERF_T0(&ns_perf, t_send);
     struct pbuf *p = pbuf_alloc(PBUF_TRANSPORT, (u16_t)total, PBUF_RAM);
     if (p == NULL)
     {
@@ -516,7 +516,7 @@ static LONG sb_tcp_recv(struct SocketBase *base, struct SbSocket *s,
         }
     }
 
-    PERF_T0(t_lock);
+    PERF_T0(&ns_perf, t_lock);
     netstack_lock();
     PERF_ADD(&ns_perf, NSP_RECV_LOCKWAIT, t_lock);
 
@@ -570,7 +570,7 @@ static LONG sb_tcp_recv(struct SocketBase *base, struct SbSocket *s,
                 return sb_fail(base, SB_EWOULDBLOCK);
             }
             sb_rx_awaiting(base);
-            PERF_T0(t_sleep);
+            PERF_T0(&ns_perf, t_sleep);
             LONG we = sb_wait_to(base, s->rcvTimeoMs, &tw);
             PERF_ADD(&ns_perf, NSP_RECV_SLEEP, t_sleep);
             if (we != 0)
@@ -662,7 +662,7 @@ static LONG sb_tcp_recv(struct SocketBase *base, struct SbSocket *s,
                 s->oobMarkDist -= take;
 
             netstack_unlock();
-            PERF_T0(t_copy);
+            PERF_T0(&ns_perf, t_copy);
             ULONG off = 0;
             for (struct pbuf *p = run; p != NULL; p = p->next)
             {
@@ -670,7 +670,7 @@ static LONG sb_tcp_recv(struct SocketBase *base, struct SbSocket *s,
                 off += p->len;
             }
             PERF_ADD(&ns_perf, NSP_RECV_COPY, t_copy);
-            PERF_T0(t_relock);
+            PERF_T0(&ns_perf, t_relock);
             netstack_lock();
             PERF_ADD(&ns_perf, NSP_RECV_LOCKWAIT, t_relock);
             copied += (LONG)take;
@@ -694,7 +694,7 @@ static LONG sb_tcp_recv(struct SocketBase *base, struct SbSocket *s,
          * a >64 KB drain is emitted in <=0xFFFF chunks. */
         if (acked > 0)
         {
-            PERF_T0(t_ack);
+            PERF_T0(&ns_perf, t_ack);
             while (acked > 0 && s->pcb.tcp != NULL)
             {
                 u16_t n = (acked > 0xFFFF) ? 0xFFFF : (u16_t)acked;

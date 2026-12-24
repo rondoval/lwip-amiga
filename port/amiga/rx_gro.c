@@ -28,7 +28,7 @@ void rxgro_init(struct RxGro *g, struct netif *nif)
 
 void rxgro_deliver(struct RxGro *g, struct pbuf *p)
 {
-    PERF_T0(t_in);
+    PERF_T0(&ns_perf, t_in);
     struct netif *nif = g->rg_Netif;
     if (nif->input(p, nif) != ERR_OK)
         pbuf_free(p);
@@ -158,7 +158,7 @@ void rxgro_yield(struct RxGro *g)
 {
     rxgro_flush_all(g); /* a context never outlives a lock hold */
     netstack_unlock();
-    PERF_T0(t_relock);
+    PERF_T0(&ns_perf, t_relock);
     netstack_lock();
     PERF_ADD(&ns_perf, NSP_RX_LOCKWAIT, t_relock);
 }
@@ -189,7 +189,7 @@ void rxgro_rx(struct RxGro *g, struct pbuf *p, const struct RxGroMeta *m)
          * so lwIP still sees the dup-ACK run fast retransmit needs. */
         if (sameflow && c->rgc_IsAck && rxgro_seq_gt(m->rgm_AckNo, c->rgc_AckNo))
         {
-            PERF_T0(t_gro);
+            PERF_T0(&ns_perf, t_gro);
             pbuf_free(c->rgc_Head); /* recycle the superseded ACK's buffer */
             c->rgc_Head = c->rgc_Tail = p;
             c->rgc_AckNo = m->rgm_AckNo;
@@ -218,7 +218,7 @@ void rxgro_rx(struct RxGro *g, struct pbuf *p, const struct RxGroMeta *m)
          * chain is restored at flush), take the freshest cumulative ackno
          * and window, OR the PSH hint. Capture the TCP header BEFORE
          * pbuf_remove_header moves p->payload past it. */
-        PERF_T0(t_gro);
+        PERF_T0(&ns_perf, t_gro);
         const struct tcp_hdr *th =
             (const struct tcp_hdr *)((const UBYTE *)p->payload +
                                      m->rgm_PayOff - TCP_HLEN);

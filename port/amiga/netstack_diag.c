@@ -58,7 +58,7 @@ void netstack_diag_printf(const char *fmt, ...)
     va_list ap;
 
     va_start(ap, fmt);
-    fmt_vformat(debug_putch, NULL, (CONST_STRPTR)fmt, ap);
+    debug_vprintf(fmt, ap);
     va_end(ap);
 }
 

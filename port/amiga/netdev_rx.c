@@ -119,7 +119,7 @@ ULONG ndif_rx_input(APTR stackctx, const struct NetDevRxDesc *descs, ULONG count
          * lwIP's TCP/UDP checking is off when the driver offloads RX csum;
          * frames without the VALID verdict get their RAW sum folded here. */
         UBYTE drop[NDIF_RX_CHUNK];
-        PERF_T0(t_csum);
+        PERF_T0(&ns_perf, t_csum);
         for (ULONG i = 0; i < chunk; i++)
         {
             const struct NetDevRxDesc *d = &cd[i];
@@ -132,7 +132,7 @@ ULONG ndif_rx_input(APTR stackctx, const struct NetDevRxDesc *descs, ULONG count
         }
         PERF_ADD(&ns_perf, NSP_RX_CSUM, t_csum);
 
-        PERF_T0(t_lock);
+        PERF_T0(&ns_perf, t_lock);
         netstack_lock();
         PERF_ADD(&ns_perf, NSP_RX_LOCKWAIT, t_lock);
         for (ULONG i = 0; i < chunk; i++)

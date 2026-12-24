@@ -502,10 +502,10 @@ static ULONG s2if_pump_rx_requeue(struct S2Pump *pp, struct pbuf **deliver)
     struct S2RxReq *repost = NULL, **repostTail = &repost;
     ULONG n = 0;
 
-    PERF_T0(t_lock);
+    PERF_T0(&ns_perf, t_lock);
     netstack_lock();
     PERF_ADD(&ns_perf, NSP_RX_LOCKWAIT, t_lock);
-    PERF_T0(t_req);
+    PERF_T0(&ns_perf, t_req);
     while (pp->s2p_RxDone != NULL && n < S2IF_RX_BATCH)
     {
         struct S2RxReq *r = pp->s2p_RxDone;
@@ -579,7 +579,7 @@ static void s2if_pump_rx_deliver(struct S2Pump *pp, struct pbuf **deliver,
     struct Sana2If *s2i = pp->s2p_If;
     BOOL gro = pp->s2p_Gro;
     UBYTE bad[S2IF_RX_BATCH];
-    PERF_T0(t_csum);
+    PERF_T0(&ns_perf, t_csum);
     for (ULONG i = 0; i < nDeliver; i++)
     {
         struct pbuf *p = deliver[i];
@@ -589,7 +589,7 @@ static void s2if_pump_rx_deliver(struct S2Pump *pp, struct pbuf **deliver,
     }
     PERF_ADD(&ns_perf, NSP_RX_CSUM, t_csum);
 
-    PERF_T0(t_lock);
+    PERF_T0(&ns_perf, t_lock);
     netstack_lock();
     PERF_ADD(&ns_perf, NSP_RX_LOCKWAIT, t_lock);
     ULONG since = 0;

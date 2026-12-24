@@ -157,7 +157,7 @@ static BOOL ndif_tx_submit(struct NetdevIf *ndi, struct pbuf *frame)
     struct NetDevTxDesc desc;
     ndif_tx_desc(ndi, frame, segs, &desc);
 
-    PERF_T0(t_submit);
+    PERF_T0(&ns_perf, t_submit);
     LONG accepted = ndi->ndi_Ops->ndo_TxSubmit(ndi->ndi_Drv, &desc, 1);
     PERF_ADD(&ns_perf, NSP_TX_SUBMIT, t_submit);
     if (accepted != 1)
@@ -189,7 +189,7 @@ static void ndif_tx_pend_drain(struct NetdevIf *ndi)
 err_t ndif_linkoutput(struct netif *nif, struct pbuf *p)
 {
     struct NetdevIf *ndi = nif->state;
-    PERF_T0(t_out);
+    PERF_T0(&ns_perf, t_out);
 
     /* a slow-path ndif_ip4_output send is in flight: capture its header */
     if (ndi->ndi_HhPrimeDst != 0)
@@ -371,7 +371,7 @@ void netdevif_tx_reclaim(struct NetdevIf *ndi)
     ULONG prod = ndi->ndi_TxFreeProd; /* snapshot bounds this pass */
     if (cons != prod)
     {
-        PERF_T0(t_done);
+        PERF_T0(&ns_perf, t_done);
         while (cons != prod)
         {
             pbuf_free((struct pbuf *)ndi->ndi_TxFree[cons & ndi->ndi_TxFreeMask]);

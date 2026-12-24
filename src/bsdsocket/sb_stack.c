@@ -326,7 +326,14 @@ static void SbStackTask(void)
     BYTE profBit = AllocSignal(-1);
     ctx->rxAwaitSigOwned = profBit < 0 ? 0 : 1UL << profBit;
 
-    netstack_init(tick->tr_node.io_Device);
+    if (!netstack_init(tick->tr_node.io_Device))
+    {
+        SB_LOG(NS_LOG_ERR, "stack task: a profile build needs the system timer from the device tree");
+        CloseDevice(&tick->tr_node);
+        ctx->startResult = -1;
+        Signal(parent, SIGBREAKF_CTRL_F);
+        goto out;
+    }
     netstack.ns_TxSpaceCb = sb_tx_space_avail; /* wakes datagram senders waiting for transmit room */
     sb_log_netif_attach();
     sb_config_load(&ctx->root->netCfg);
