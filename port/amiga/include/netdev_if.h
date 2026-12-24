@@ -89,6 +89,11 @@ struct NetdevIf
                                            still hold RX pbufs past a forced
                                            remove -> the pool is marked dead
                                            and leaked (see netdevif_destroy) */
+    ULONG ndi_WrapsLend;                /* lending ceiling: at ndi_WrapsOut >= this a
+                                           frame is copied to the heap instead of
+                                           wrapped (see netdevif_create) */
+    ULONG ndi_RxCopied;                 /* frames taken that way, ever (under the
+                                           core lock) */
     APTR ndi_WrapStorage;
     ULONG ndi_WrapStorageSize;
     BOOL ndi_RxOffload;                 /* lwIP TCP/UDP checking disabled */

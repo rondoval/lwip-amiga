@@ -65,7 +65,8 @@ const struct NetDevStackOps *netdevif_stack_ops(void)
 
 /* Frames the stack can pin at once: one full receive window per expected
  * concurrent bulk stream plus in-flight slack.
- * = 4 x ceil(TCP_WND / TCP_MSS) + 64 = 784 with the current lwipopts. */
+ * = 4 x ceil(TCP_WND / TCP_MSS) + 64 = 2940 with the current lwipopts
+ * (TCP_WND 1 MiB, TCP_MSS 1460). */
 #define NDIF_RX_HOLD_STREAMS 4
 #define NDIF_RX_HOLD_SLACK   64
 
@@ -160,6 +161,21 @@ LONG netdevif_create(struct NetdevIf *ndi, APTR drvCtx,
     if (count < NDIF_MIN_WRAPS)
         count = NDIF_MIN_WRAPS;
     ndi->ndi_WrapStorageSize = count * sizeof(struct NdRxWrap);
+
+    /* Lending ceiling. ndc_RxPoolBufs counts the buffers that sit in the RX
+     * ring too, and the driver needs spares beyond those to keep the ring
+     * armed while the stack holds the rest: a stack that pins every spare -
+     * in socket receive queues and, worse, in TCP out-of-order queues that
+     * only a retransmission can release - leaves the driver nothing to
+     * receive that retransmission with, and the interface goes deaf for
+     * every application. So the stack lends at most the pool less two rings'
+     * worth (the ring itself and one ring of spares); past that, frames are
+     * copied to the heap and their buffers go straight back
+     * (ndif_rx_input). */
+    ndi->ndi_WrapsLend = count > (ULONG)caps->ndc_RxRingSlots * 2
+                             ? count - (ULONG)caps->ndc_RxRingSlots * 2
+                             : count / 2;
+    ndi->ndi_RxCopied = 0;
     ndi->ndi_WrapStorage = AllocMem(ndi->ndi_WrapStorageSize, MEMF_PUBLIC | MEMF_CLEAR);
     if (ndi->ndi_WrapStorage == NULL)
         return -1;

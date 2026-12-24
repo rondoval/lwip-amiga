@@ -152,6 +152,36 @@ ULONG ndif_rx_input(APTR stackctx, const struct NetDevRxDesc *descs, ULONG count
                 continue;
             }
 
+            /* Past the lending ceiling the frame is copied to the heap and the
+             * driver's buffer goes straight back, so the driver always keeps
+             * spares to receive with (ndi_WrapsLend, netdevif_create). A frame
+             * the heap cannot take is dropped - TCP retransmits it - and the
+             * held merge run is flushed: a drop is a sequence discontinuity. */
+            if (ndi->ndi_WrapsOut >= ndi->ndi_WrapsLend)
+            {
+                struct pbuf *copy = pbuf_alloc(PBUF_RAW, (u16_t)d->nrd_Len, PBUF_RAM);
+                if (copy != NULL)
+                    CopyMem((APTR)d->nrd_Data, copy->payload, d->nrd_Len);
+                ndi->ndi_Ops->ndo_RxRelease(ndi->ndi_Drv, d->nrd_Cookie);
+                consumed++;
+                if (copy != NULL)
+                {
+                    ndi->ndi_RxCopied++;
+                    rxgro_input(&ndi->ndi_Gro, copy, &ndi->ndi_GroMeta[i], gro);
+                    /* the fairness yield below, all the more wanted here: a
+                     * reader that lags is what brought the stack to copy */
+                    if (++since_yield >= RXGRO_YIELD_STRIDE &&
+                        netstack.ns_Core.ss_QueueCount > 0)
+                    {
+                        since_yield = 0;
+                        rxgro_yield(&ndi->ndi_Gro);
+                    }
+                }
+                else
+                    rxgro_flush_all(&ndi->ndi_Gro);
+                continue;
+            }
+
             struct NdRxWrap *w = ndi->ndi_FreeWraps;
             if (w == NULL)
             {

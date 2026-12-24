@@ -235,7 +235,12 @@ knowledge the exec side doesn't have).
   *before* taking the core lock (the fold reads only frame bytes, and `nso_RxInput` runs
   on the driver's unit task alone), then, under the lock, wraps each surviving buffer as
   a zero-copy `pbuf_custom` and feeds `ethernet_input`. Freeing the pbuf calls
-  `ndo_RxRelease(cookie)`, recycling the buffer to the driver.
+  `ndo_RxRelease(cookie)`, recycling the buffer to the driver. Lending has a ceiling
+  (`ndi_WrapsLend`: the driver's pool less two rings' worth): past it a frame is copied
+  to a heap `PBUF_RAM` and its buffer released at once. Without that, slow readers and
+  TCP out-of-order queues can pin every spare buffer of the driver, the retransmission
+  that would release them finds no buffer, and the interface goes deaf for every
+  application until timeouts clear it.
 - **Link**: `nso_LinkChange` drives `netif_set_link_up`/`down`.
 
 ## Layer 3b — the SANA-II backend (`port/amiga/sana2_*.c`, `src/bsdsocket/sb_sana.c`)
