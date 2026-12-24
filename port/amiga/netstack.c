@@ -157,6 +157,18 @@ void netstack_unlock(void)
          * the lock, so it cannot race the driver's own datapath. */
         netdevif_tx_kick(netstack.ns_ActiveNetdev);
         sana2if_tx_flush(netstack.ns_ActiveSana2);
+
+        /* Deliver the task wakes this hold collected (see ns_WakeFlush): one
+         * Signal() per waiting opener however many segments or ACKs the hold
+         * processed. Last, so the loopback drain's wakes are included and the
+         * staged frames are already on their way when a woken task runs;
+         * still under the lock, which is what protects the pending list. */
+        void (*wakeFlush)(void) = netstack.ns_WakeFlush;
+        if (wakeFlush != NULL)
+        {
+            netstack.ns_WakeFlush = NULL;
+            wakeFlush();
+        }
     }
     lock_prof_release(&netstack.ns_LockProf, &netstack.ns_Core);
 }

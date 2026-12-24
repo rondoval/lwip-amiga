@@ -218,6 +218,8 @@ struct SocketBase *LibOpen(ULONG version asm("d0"), struct SocketBase *base asm(
     b->sigIoMask = 0;
     b->sigUrgMask = 0;
     b->sigEventMask = 0;
+    b->wakeMask = 0;
+    b->wakeNext = NULL;
     b->internalErrno = 0;
     b->errnoPtr = &b->internalErrno;
     b->errnoSize = sizeof(LONG);

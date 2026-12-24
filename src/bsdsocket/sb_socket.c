@@ -105,6 +105,62 @@ void sb_owner_decref(struct SbSocket *s, struct SocketBase *b)
     }
 }
 
+/* Wakes are collected, not sent. Signal() is the expensive part of a wake
+ * (it runs under Disable(), and on a PiStorm that is two writes to INTENA
+ * across the Amiga bus), and one lock hold of the driver's task delivers a
+ * whole batch of segments or ACKs to the same socket. So a wake only ORs
+ * its bits into the opener's wakeMask and links the opener here; the
+ * outermost netstack_unlock of the hold calls sb_wake_flush through
+ * netstack.ns_WakeFlush, which sends each opener one Signal().
+ *
+ * Nothing is lost by the delay: a waiter re-tests its condition under the
+ * core lock, which it cannot take before the hold that posted the wake has
+ * flushed. The list is empty whenever the lock is free, so an opener is
+ * never on it when LibClose frees its base.
+ *
+ * The flush also leaves out a Signal() that would change nothing: when every
+ * bit owed is still pending in the task (tc_SigRecvd), the task has not
+ * consumed its last wake - it is ready and has not run, or it is running and
+ * has not blocked since - and exec would set bits that are set and wake
+ * nobody. A receiver that keeps up without sleeping, or one that cannot run
+ * while a higher-priority driver task delivers frame after frame, then costs
+ * one Signal() per time it actually sleeps instead of one per frame. Reading
+ * the cell needs no Disable(): a bit is only ever cleared by its own task (in
+ * Wait(), or by the SetSignal() of the wait pattern, which runs under the
+ * lock we hold), and a task that clears it after we looked re-tests its
+ * condition behind our lock hold, exactly as if the Signal() had been sent
+ * and consumed. */
+static struct SocketBase *sb_wakeHead;
+
+static void sb_wake_flush(void)
+{
+    struct SocketBase *b = sb_wakeHead;
+    sb_wakeHead = NULL;
+    while (b != NULL)
+    {
+        struct SocketBase *next = b->wakeNext;
+        ULONG mask = b->wakeMask;
+        b->wakeNext = NULL;
+        b->wakeMask = 0;
+        if ((b->task->tc_SigRecvd & mask) != mask)
+            Signal(b->task, mask);
+        b = next;
+    }
+}
+
+static void sb_wake_post(struct SocketBase *b, ULONG mask)
+{
+    if (mask == 0)
+        return;
+    if (b->wakeMask == 0)
+    {
+        b->wakeNext = sb_wakeHead;
+        sb_wakeHead = b;
+        netstack.ns_WakeFlush = sb_wake_flush;
+    }
+    b->wakeMask |= mask;
+}
+
 void sb_wake(struct SbSocket *s)
 {
     KprintfT("[bsdsocket] %s: s=0x%08lx\n", __func__, (ULONG)s);
@@ -121,7 +177,7 @@ void sb_wake(struct SbSocket *s)
     {
         struct SocketBase *b = s->owners[i].base;
         if (b != NULL && b->task != NULL)
-            Signal(b->task, (1UL << b->sigBit) | (s->asyncIo ? b->sigIoMask : 0) |
+            sb_wake_post(b, (1UL << b->sigBit) | (s->asyncIo ? b->sigIoMask : 0) |
                                 b->sigEventMask);
     }
 }
@@ -135,8 +191,8 @@ void sb_wake_urg(struct SbSocket *s)
     for (ULONG i = 0; i < SB_SOCK_OWNERS; i++)
     {
         struct SocketBase *b = s->owners[i].base;
-        if (b != NULL && b->task != NULL && b->sigUrgMask != 0)
-            Signal(b->task, b->sigUrgMask);
+        if (b != NULL && b->task != NULL)
+            sb_wake_post(b, b->sigUrgMask);
     }
 }
 
@@ -153,8 +209,8 @@ void sb_event(struct SbSocket *s, ULONG ev)
     for (ULONG i = 0; i < SB_SOCK_OWNERS; i++)
     {
         struct SocketBase *b = s->owners[i].base;
-        if (b != NULL && b->task != NULL && b->sigEventMask != 0)
-            Signal(b->task, b->sigEventMask);
+        if (b != NULL && b->task != NULL)
+            sb_wake_post(b, b->sigEventMask);
     }
 }
 

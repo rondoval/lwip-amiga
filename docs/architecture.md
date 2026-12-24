@@ -57,7 +57,11 @@ table included — so every opening task gets its own `errno`, fd table, wait si
   until the app buffer — one copy, done with `pbuf_copy_partial`, then `tcp_recved`
   reopens the window.
 - **Blocking model** (`sb_socket.c`): lwIP completion callbacks record readiness/events
-  under the lock and `Signal()` the owning task. A blocking call clears its signal under
+  under the lock and post a wake for the owning task; the outermost unlock of that hold
+  delivers them, one `Signal()` per task however many segments or ACKs the hold
+  processed, and none at all while the task has not consumed the previous one
+  (`Signal()` is costly on a PiStorm: its `Disable()`/`Enable()` pair crosses
+  the Amiga bus). A blocking call clears its signal under
   the lock before waiting, so a wakeup can never be missed. Break signals (Ctrl-C by
   default) surface as `EINTR` and are re-posted, except in `WaitSelect` when the caller
   also put the break bit in its own signal mask: that is a user signal, returned in
