@@ -14,8 +14,12 @@
  * lwIP raw-API pcbs, and releases it on return. lwIP callbacks (RX from
  * the driver task, timers from the stack task, DNS) already run under
  * that lock. Blocking is Exec-native: a per-opener signal bit; callbacks
- * that change a socket's readiness Signal() the owning task. The wait
- * pattern is race-free because state only changes under the lock we hold:
+ * that change a socket's readiness post a wake for the owning task, and
+ * the outermost unlock of that hold delivers them all: one Signal() per
+ * task and per hold, not one per segment, and none while the task still
+ * has the previous one pending. The wait pattern is race-free
+ * because state only changes under the lock we hold, and a waiter can only
+ * test its condition after the hold that changed it has delivered:
  *     while (!cond) { SetSignal(0, sig); unlock; Wait(sig|break); lock; }
  *
  * MEMORY. Socket/datagram/pcb-side objects come from the root's Exec pool,
@@ -707,6 +711,8 @@ struct SocketBase
     ULONG sigIoMask;    /* SBTC_SIGIOMASK; async SIGIO, delivered on every readiness change (see sb_wake) */
     ULONG sigUrgMask;   /* SBTC_SIGURGMASK; SIGURG, delivered when an urgent mark arrives (sb_wake_urg) */
     ULONG sigEventMask; /* SBTC_SIGEVENTMASK; stored, delivered with SIGIO */
+    ULONG wakeMask;     /* signals owed to task at the outermost unlock; non-zero = on the pending list */
+    struct SocketBase *wakeNext; /* link in that list (sb_socket.c), under the core lock */
 
     LONG internalErrno; /* the errno cell itself, used until SetErrnoPtr redirects errnoPtr */
     APTR errnoPtr;   /* defaults to &internalErrno */
@@ -828,9 +834,11 @@ BOOL sb_sock_readable(const struct SbSocket *s);
 BOOL sb_sock_writable(struct SbSocket *s);
 BOOL sb_sock_exceptable(const struct SbSocket *s); /* pending unconsumed OOB */
 
-/* wakes, all under the core lock: Signal() every owner task of a socket whose
+/* wakes, all under the core lock: signal every owner task of a socket whose
  * readiness changed (sb_wake), on a fresh urgent mark only (sb_wake_urg), or
- * record an FD_* event and signal sigEventMask (sb_event) */
+ * record an FD_* event and signal sigEventMask (sb_event). None of them calls
+ * Signal(): the signals are owed to the task and delivered together when the
+ * caller's lock hold ends. */
 void sb_wake(struct SbSocket *s);
 void sb_wake_urg(struct SbSocket *s);
 void sb_event(struct SbSocket *s, ULONG ev);

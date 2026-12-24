@@ -80,6 +80,12 @@ struct NetStack
      * layer registers the wake once, whichever backend is active. */
     BOOL ns_TxWantSpace;
     void (*ns_TxSpaceCb)(void);
+
+    /* Task wakes posted during this lock hold. The socket layer stores its
+     * flush routine here when the first one is posted; the outermost
+     * netstack_unlock calls it once and clears the cell, so NULL means
+     * nothing is pending. Written and read under ns_Core only. */
+    void (*ns_WakeFlush)(void);
 };
 
 /* The singleton (defined in netstack.c). */
