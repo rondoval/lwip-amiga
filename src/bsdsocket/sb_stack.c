@@ -328,7 +328,7 @@ static void SbStackTask(void)
 
     if (!netstack_init(tick->tr_node.io_Device))
     {
-        SB_LOG(NS_LOG_ERR, "stack task: a profile build needs the system timer from the device tree");
+        SB_LOG(NS_LOG_ERR, "stack task: a profile build needs a clock from the device tree");
         CloseDevice(&tick->tr_node);
         ctx->startResult = -1;
         Signal(parent, SIGBREAKF_CTRL_F);

@@ -15,7 +15,8 @@
 #endif
 
 #include <debug.h>
-#include <devtree.h> /* DT_GetSystemTimer(): the 1 MHz clock the profiling reads */
+#include <devtree.h> /* DT_GetClock() */
+#include <timing.h>  /* struct clock */
 
 #include "netstack_diag.h" /* netstack_diag_printf: %p / 32-bit %u guard dumps */
 
@@ -35,7 +36,9 @@ struct Device *TimerBase;
 
 /* The netstack perf instance (emu68-common <perf.h>). Slot storage is
  * unconditional so DEBUG and release share one layout; order of the name
- * table must match enum NsProfSlot. netstack_init fills in the timer. */
+ * table must match enum NsProfSlot. netstack_init fills in
+ * the clock, which only the profiling reads. */
+static struct clock ns_clock;
 static struct perf_counter ns_perf_slots[NSP_SLOT_COUNT];
 static const char *const ns_perf_names[NSP_SLOT_COUNT] = {
     "rx_csum",   "rx_lockwait",   "rx_input",   "rx_gro",
@@ -46,7 +49,7 @@ static const char *const ns_perf_names[NSP_SLOT_COUNT] = {
     "udp_send",
     "s2_requeue",
 };
-struct perf ns_perf = { NULL, "nsprof", ns_perf_names, ns_perf_slots, NSP_SLOT_COUNT };
+struct perf ns_perf = { &ns_clock, "nsprof", ns_perf_names, ns_perf_slots, NSP_SLOT_COUNT };
 
 BOOL netstack_init(struct Device *timerBase)
 {
@@ -79,17 +82,16 @@ BOOL netstack_init(struct Device *timerBase)
 #ifdef PROFILE
     /* only the profiling reads it: a build without it runs with no device tree */
     APTR DeviceTreeBase = OpenResource((CONST_STRPTR)"devicetree.resource");
-    ns_perf.pf_timer = DeviceTreeBase != NULL ? DT_GetSystemTimer(DeviceTreeBase) : NULL;
-    if (ns_perf.pf_timer == NULL)
+    if (DeviceTreeBase == NULL || !DT_GetClock(DeviceTreeBase, &ns_clock))
     {
-        Kprintf("[netstack] no system timer for the profiling\n");
+        Kprintf("[netstack] no clock in the device tree for the profiling\n");
         return FALSE;
     }
 #endif
     initialized = TRUE;
 
     InitSemaphore(&netstack.ns_Core);
-    lock_prof_init(&netstack.ns_LockProf, ns_perf.pf_timer, "netstack");
+    lock_prof_init(&netstack.ns_LockProf, &ns_clock, "netstack");
     netstack.ns_RandState = ev.ev_lo | 1;
 
     netstack_lock();

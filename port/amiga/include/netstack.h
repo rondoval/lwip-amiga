@@ -93,7 +93,7 @@ extern struct Device *TimerBase;
  * only library calls are used) owned by the caller and valid for the stack's
  * lifetime. The first call runs lwip_init() (under the lock); later calls
  * (stack-task restart while the library stays loaded) only re-aim the time
- * base. FALSE: a profile build found no system timer to measure with. */
+ * base. FALSE: a profile build found no clock to measure with. */
 BOOL netstack_init(struct Device *timerBase);
 
 void netstack_lock(void);
