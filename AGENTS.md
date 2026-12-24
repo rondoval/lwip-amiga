@@ -59,5 +59,5 @@ recovering gracefully in every build.
 - `docs/architecture.md` — execution model, locking, memory, RX/TX paths
 - `docs/bsdsocket-lvo-coverage.md` — per-LVO implementation status map
 - `docs/TODO.md` — throughput plan and open work
-- Conformance: the bsdsocktest suite (142 tests; run on real hardware, logs land in the
+- Conformance: the bsdsocktest suite (148 tests; run on real hardware, logs land in the
   stack root as `bsdsocktest.log` + serial capture)

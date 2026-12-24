@@ -152,6 +152,18 @@ finished line to the sink the library registered at init; the lwIP netif ext-cal
 observer in `sb_log.c` turns link and address events into lines so no emitter has to
 remember them.
 
+Delivery runs on the emitter's task (the stack task, a client, or a driver's unit task
+under the core lock) inside one `Forbid()`/`Permit()` bracket rather than a semaphore: a
+log hook may only `AllocVec()` and `PutMsg()`, so clearing the hook, also under
+`Forbid()`, can never overlap a call in flight, and a `logBusy` flag on the root base
+stops hook-to-`vsyslog` recursion. `CloseLibrary()` retracts a hook its installer forgot
+to remove. Time stamps come from `timer.device`, not dos.library, because some emitters
+are bare Tasks. While no hook is installed, the last 16 lines go to a replay ring that the
+next hook receives first. The ring is not part of Roadshow's contract: a viewer's own
+`OpenLibrary()` is what boots the stack, so without it the boot lines would be gone
+before any viewer could see them. There is no file sink; `SBTC_LOG_FILE_NAME` is
+declined.
+
 ## Layer 2 — lwIP core + Amiga port layer (`lwip/`, `port/amiga/`)
 
 lwIP 2.2.1 is a git submodule, forked from `STABLE-2_2_1_RELEASE` — all Amiga-specific
