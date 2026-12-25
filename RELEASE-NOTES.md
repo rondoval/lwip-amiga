@@ -1,3 +1,20 @@
+# Release notes — lwip-amiga 1.10
+
+Changes since v1.9. Ships `bsdsocket.library` 4.110.
+
+Nothing to change in your configuration, and nothing behaves differently: this release only
+moves to the new version of the code it shares with the drivers.
+
+---
+
+## For developers
+
+- Building needs emu68-common 3.0.
+- A profile build takes its clock from the device tree. Without one, the stack does not start
+  in such a build.
+
+---
+
 # Release notes — lwip-amiga 1.9
 
 Changes since v1.8. Ships `bsdsocket.library` 4.109.
