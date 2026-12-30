@@ -159,8 +159,9 @@
 #define MEMP_NUM_FRAG_PBUF              2048
 
 /* --- TCP, sized for the wire-speed goal: window scaling negotiates, and
- * recovery is fast-retransmit only — lwIP emits SACKs but does not use
- * received ones, so lossy paths degrade to RTO --- */
+ * fast recovery repairs one lost segment per round trip (NewReno, fork
+ * patch). lwIP emits SACKs but does not use received ones, so a window with
+ * many losses on a long path still ends in an RTO --- */
 #define TCP_MSS                         1460
 #define LWIP_WND_SCALE                  1
 /* Window sized for high-BDP internet paths, not just LAN: throughput caps at

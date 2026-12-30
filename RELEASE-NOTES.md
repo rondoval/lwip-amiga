@@ -2,8 +2,18 @@
 
 Changes since v1.9. Ships `bsdsocket.library` 4.110.
 
-Nothing to change in your configuration, and nothing behaves differently: this release only
-moves to the new version of the code it shares with the drivers.
+Nothing to change in your configuration.
+
+---
+
+## Bug fixes / Improvements
+
+- **Uploads no longer stop for a second or more when a few packets are lost.**
+  A single fast upload could stand still for one to three seconds each time it
+  reached the speed of the line, on a local network too. Contributed by flype44.
+- **Uploads to distant servers recover much faster from lost packets.** With a
+  delay of 50 to 100 ms, an upload crept along for many seconds after the first
+  loss.
 
 ---
 
