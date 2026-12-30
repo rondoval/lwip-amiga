@@ -105,6 +105,27 @@ void sb_owner_decref(struct SbSocket *s, struct SocketBase *b)
     }
 }
 
+/* Signal() @task, unless every signal in @mask is still pending there.
+ *
+ * Exec's Signal() writes the chipset's interrupt enable register twice, over
+ * the Amiga bus, even when the signals are pending already and it changes
+ * nothing. A fast download gets there on most frames, as the reader
+ * has not run since the frame before.
+ *
+ * Skipping the call loses no wake: whoever takes the signals tests the socket
+ * again under the core lock, which the caller holds, so it sees what is being
+ * reported here.
+ *
+ * Signals the task takes as exceptions (SetExcept()) are always sent. One
+ * that arrives while the exception handler runs stays pending, and Exec calls
+ * the handler for it only at the next Signal(). */
+static void sb_signal(struct Task *task, ULONG mask)
+{
+    if ((task->tc_SigRecvd & mask) == mask && (task->tc_SigExcept & mask) == 0)
+        return;
+    Signal(task, mask);
+}
+
 void sb_wake(struct SbSocket *s)
 {
     KprintfT("[bsdsocket] %s: s=0x%08lx\n", __func__, (ULONG)s);
@@ -121,8 +142,8 @@ void sb_wake(struct SbSocket *s)
     {
         struct SocketBase *b = s->owners[i].base;
         if (b != NULL && b->task != NULL)
-            Signal(b->task, (1UL << b->sigBit) | (s->asyncIo ? b->sigIoMask : 0) |
-                                b->sigEventMask);
+            sb_signal(b->task, (1UL << b->sigBit) | (s->asyncIo ? b->sigIoMask : 0) |
+                                   b->sigEventMask);
     }
 }
 
@@ -136,7 +157,7 @@ void sb_wake_urg(struct SbSocket *s)
     {
         struct SocketBase *b = s->owners[i].base;
         if (b != NULL && b->task != NULL && b->sigUrgMask != 0)
-            Signal(b->task, b->sigUrgMask);
+            sb_signal(b->task, b->sigUrgMask);
     }
 }
 
@@ -154,7 +175,7 @@ void sb_event(struct SbSocket *s, ULONG ev)
     {
         struct SocketBase *b = s->owners[i].base;
         if (b != NULL && b->task != NULL && b->sigEventMask != 0)
-            Signal(b->task, b->sigEventMask);
+            sb_signal(b->task, b->sigEventMask);
     }
 }
 

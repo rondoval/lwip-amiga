@@ -14,6 +14,9 @@ Nothing to change in your configuration.
 - **Uploads to distant servers recover much faster from lost packets.** With a
   delay of 50 to 100 ms, an upload crept along for many seconds after the first
   loss.
+- **Receiving takes less CPU time.** On a CM4 the CPU was 27 % busy instead of
+  36 % with a UDP stream of 230 Mbit/s, and 42 % instead of 44 % with a TCP
+  download of 855 Mbit/s. After an idea by flype44.
 
 ---
 

@@ -255,6 +255,16 @@ target_compile_options(sockbench PRIVATE -O3 ${LWIP_WARN})
 # sockbench is a developer benchmark — built for local HW testing but deliberately
 # not installed, so it stays out of the shipped package.
 
+# --- sigwake: test of the library's wake signals ----------------------------
+# Programs that sleep on SBTC_SIGIOMASK or SBTC_SIGEVENTMASK, share a socket or
+# take the signal as a task exception, over loopback. A developer test: built
+# for local HW testing, not installed.
+add_executable(sigwake
+    sigwake/sigwake.c
+)
+
+target_compile_options(sigwake PRIVATE -Os ${LWIP_WARN})
+
 # --- netinfo: read-only ifconfig-like interface status ----------------------
 # A bsdsocket.library client that prints interface address/mask/MTU/MAC/link/
 # DNS via the Roadshow interface-query API (ObtainInterfaceList /
