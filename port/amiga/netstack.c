@@ -15,7 +15,7 @@
 #endif
 
 #include <debug.h>
-#include <devtree.h> /* DT_GetClock() */
+#include <devtree.h> /* CDT_GetClock() */
 #include <timing.h>  /* struct clock */
 
 #include "netstack_diag.h" /* netstack_diag_printf: %p / 32-bit %u guard dumps */
@@ -82,7 +82,7 @@ BOOL netstack_init(struct Device *timerBase)
 #ifdef PROFILE
     /* only the profiling reads it: a build without it runs with no device tree */
     APTR DeviceTreeBase = OpenResource((CONST_STRPTR)"devicetree.resource");
-    if (DeviceTreeBase == NULL || !DT_GetClock(DeviceTreeBase, &ns_clock))
+    if (DeviceTreeBase == NULL || !CDT_GetClock(DeviceTreeBase, &ns_clock))
     {
         Kprintf("[netstack] no clock in the device tree for the profiling\n");
         return FALSE;
