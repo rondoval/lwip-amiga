@@ -18,8 +18,6 @@
 #include "netstack.h"
 #include "netstack_diag.h"
 
-#define NDIF_MIN_WRAPS 64
-
 /* ---------------------------------------------------- L2 header cache --- */
 
 void netdevif_hh_invalidate(struct NetdevIf *ndi)
@@ -65,7 +63,7 @@ const struct NetDevStackOps *netdevif_stack_ops(void)
 
 /* Frames the stack can pin at once: one full receive window per expected
  * concurrent bulk stream plus in-flight slack.
- * = 4 x ceil(TCP_WND / TCP_MSS) + 64 = 784 with the current lwipopts. */
+ * = 4 x ceil(TCP_WND / TCP_MSS) + 64 = 2940 with the current lwipopts. */
 #define NDIF_RX_HOLD_STREAMS 4
 #define NDIF_RX_HOLD_SLACK   64
 
@@ -149,16 +147,18 @@ LONG netdevif_create(struct NetdevIf *ndi, APTR drvCtx,
     netdevif_hh_invalidate(ndi);
     rxgro_init(&ndi->ndi_Gro, &ndi->ndi_Base.nib_Netif);
 
-    /* RX wrappers: one per buffer the stack can possibly hold. The driver
-     * advertises its pool size; a wrap count below it silently re-imposes
-     * the old limit as backpressure (nso_RxInput returns short and the driver
-     * recycles the tail). Ring*2 is the fallback for drivers that leave
-     * ndc_RxPoolBufs 0. */
-    ULONG count = caps->ndc_RxPoolBufs;
-    if (count < (ULONG)caps->ndc_RxRingSlots * 2)
-        count = (ULONG)caps->ndc_RxRingSlots * 2;
-    if (count < NDIF_MIN_WRAPS)
-        count = NDIF_MIN_WRAPS;
+    /* RX wrappers: one per buffer the stack may borrow. Of the driver's pool,
+     * one part fills the ring; the rest are spares, which replace the buffers
+     * handed to the stack. The stack leaves one ring of spares, as a busy
+     * driver refills a whole ring before the stack sees the first frame of it;
+     * a driver with few spares keeps half of them. Beyond the count, frames
+     * are copied (ndif_rx_pbuf_low). Ring*2 is the fallback for drivers that
+     * leave ndc_RxPoolBufs 0. */
+    ULONG ring = caps->ndc_RxRingSlots;
+    ULONG spares = ring;
+    if (caps->ndc_RxPoolBufs > ring * 2)
+        spares = caps->ndc_RxPoolBufs - ring;
+    ULONG count = spares - LWIP_MIN(ring, spares / 2);
     ndi->ndi_WrapStorageSize = count * sizeof(struct NdRxWrap);
     ndi->ndi_WrapStorage = AllocMem(ndi->ndi_WrapStorageSize, MEMF_PUBLIC | MEMF_CLEAR);
     if (ndi->ndi_WrapStorage == NULL)

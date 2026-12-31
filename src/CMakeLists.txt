@@ -61,6 +61,7 @@ add_library(netstack STATIC
     ${CMAKE_SOURCE_DIR}/port/amiga/rx_gro.c
     ${CMAKE_SOURCE_DIR}/port/amiga/netdev_if.c
     ${CMAKE_SOURCE_DIR}/port/amiga/netdev_rx.c
+    ${CMAKE_SOURCE_DIR}/port/amiga/netdev_rxcopy.c
     ${CMAKE_SOURCE_DIR}/port/amiga/netdev_tx.c
     ${CMAKE_SOURCE_DIR}/port/amiga/sana2_if.c
     ${CMAKE_SOURCE_DIR}/port/amiga/sana2_tx.c
@@ -264,6 +265,16 @@ add_executable(sigwake
 )
 
 target_compile_options(sigwake PRIVATE -Os ${LWIP_WARN})
+
+# --- rxstall: test of programs that stop reading ----------------------------
+# Leaves connections unread and checks that the rest of the network goes on.
+# Needs scripts/tcp-bench-peer.py on a PC. A developer test: built for local HW
+# testing, not installed.
+add_executable(rxstall
+    rxstall/rxstall.c
+)
+
+target_compile_options(rxstall PRIVATE -O2 ${LWIP_WARN})
 
 # --- netinfo: read-only ifconfig-like interface status ----------------------
 # A bsdsocket.library client that prints interface address/mask/MTU/MAC/link/

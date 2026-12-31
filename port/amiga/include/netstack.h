@@ -36,6 +36,8 @@ struct NetStack
     ULONG ns_TickRemainder;
     ULONG ns_Ms;
 
+    ULONG ns_Ticks; /* netstack_tick() calls: a time base that costs nothing to read */
+
     ULONG ns_RandState;
 
     /* The single attached hardware interface, seen two ways. ns_ActiveIf is

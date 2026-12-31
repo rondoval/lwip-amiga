@@ -462,6 +462,7 @@ static void SbStackTask(void)
      * live exec-slab block, and past this point nobody could free one */
     netstack_lock();
     netstack_slab_exec_release();
+    netdevif_rxcopy_release();
     netstack_unlock();
     CloseDevice(&tick->tr_node);
 

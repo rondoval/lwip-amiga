@@ -186,6 +186,7 @@ void netstack_assert_locked(void)
 void netstack_tick(void)
 {
     netstack_lock();
+    netstack.ns_Ticks++;
     sys_check_timeouts();
     /* Delayed ACKs, at OUR cadence (see NETSTACK_TICK_MS). Extra calls are
      * free of side effects: tcp_fasttmr() only flushes TF_ACK_DELAY, pending

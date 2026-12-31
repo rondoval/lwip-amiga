@@ -5,8 +5,8 @@
     python3 tcp-bench-peer.py [--sink-rate KBPS] [--sink-stall ON:OFF] [bind-address]
 
 Port 5001: sink   — discards whatever the client sends (sockbench tx / udptx)
-Port 5002: source — blasts data at the client           (sockbench rx / udprx)
-Port 5003: rr     — answers each request with N bytes    (sockbench rr / rrsel)
+Port 5002: source — blasts data at the client           (sockbench rx / udprx, rxstall)
+Port 5003: rr     — answers each request with N bytes    (sockbench rr / rrsel, rxstall)
 
 5001 and 5002 listen on TCP and UDP simultaneously; 5003 is TCP only. The Amiga side measures
 itself; this peer just moves bytes, but prints its own per-flow byte count
@@ -57,6 +57,9 @@ SINK_PORT = 5001
 SOURCE_PORT = 5002
 RR_PORT = 5003
 CHUNK = 256 * 1024
+# What the TCP source sends, over and over: 32-bit words that count up, so that
+# a receiver (rxstall) can tell lost or misplaced data from the right one.
+SOURCE_BLOB = b"".join(struct.pack(">I", word) for word in range(65521))
 
 RR_HDR = struct.Struct(">II")            # resp_len, req_len (header included)
 RR_BLOB = memoryview(b"x" * (8 * 1024 * 1024))  # largest reply; sockbench clamps to the same
@@ -128,7 +131,6 @@ def sink(conn, peer):
 
 def source(conn, peer):
     total, start = 0, time.monotonic()
-    blob = b"x" * CHUNK
     try:
         # Start gun: the client fires one byte once ALL its streams are
         # connected. Blasting on accept starves the later handshakes on
@@ -137,8 +139,8 @@ def source(conn, peer):
             return
         start = time.monotonic()
         while True:
-            conn.sendall(blob)
-            total += len(blob)
+            conn.sendall(SOURCE_BLOB)
+            total += len(SOURCE_BLOB)
     except OSError:
         pass
     finally:

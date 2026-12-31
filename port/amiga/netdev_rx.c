@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * netdev RX path: driver batches injected into lwIP as zero-copy custom
- * pbufs, with pre-lock checksum verification (RAW-offload fold) and the
- * shared GRO-lite merge of in-order TCP runs (rx_gro.c). Everything here
- * runs on the driver's unit task; lwIP entry is bracketed by the netstack
- * core lock.
+ * pbufs (copies when the driver runs low), with pre-lock checksum
+ * verification (RAW-offload fold) and the shared GRO-lite merge of in-order
+ * TCP runs (rx_gro.c). Everything here runs on the driver's unit task; lwIP
+ * entry is bracketed by the netstack core lock.
  */
 
 #include "netstack_sys.h"
@@ -93,6 +93,46 @@ static BOOL ndif_rx_csum_ok(const struct NetDevRxDesc *d, ULONG raw)
     return inetfrm_pseudo_sum(ip, raw) == 0xFFFF;
 }
 
+/* The frame in the driver's own buffer, or NULL when the stack has borrowed
+ * as many buffers as it may. */
+static struct pbuf *ndif_rx_wrap(struct NetdevIf *ndi, const struct NetDevRxDesc *d)
+{
+    struct NdRxWrap *w = ndi->ndi_FreeWraps;
+    if (w == NULL)
+        return NULL;
+    ndi->ndi_FreeWraps = w->nrw_Next;
+    ndi->ndi_WrapsOut++;
+
+    w->nrw_Cookie = d->nrd_Cookie;
+    w->nrw_Pc.custom_free_function = ndif_rx_pbuf_freed;
+#ifdef DEBUG
+    w->nrw_Live = 1;
+#endif
+
+    return pbuf_alloced_custom(PBUF_RAW, (u16_t)d->nrd_Len, PBUF_REF, &w->nrw_Pc,
+                               d->nrd_Data, (u16_t)d->nrd_Len);
+}
+
+/* The cold path behind ndif_rx_wrap(): copy the frame and give its buffer back
+ * at once. With no room for a copy either, let one connection drop the data it
+ * received out of order and look again. No program can read that data yet, and
+ * its peer sends it again. NULL: no room at all. */
+static struct pbuf *ndif_rx_pbuf_low(struct NetdevIf *ndi, const struct NetDevRxDesc *d)
+{
+    struct pbuf *p = ndif_rx_copy(d);
+    if (p == NULL)
+    {
+        pbuf_free_ooseq();
+        p = ndif_rx_wrap(ndi, d);
+        if (p != NULL)
+            return p;
+        p = ndif_rx_copy(d);
+    }
+    if (p != NULL)
+        ndi->ndi_Ops->ndo_RxRelease(ndi->ndi_Drv, d->nrd_Cookie);
+    return p;
+}
+
 /* ----------------------------------------------------------- injection --- */
 
 ULONG ndif_rx_input(APTR stackctx, const struct NetDevRxDesc *descs, ULONG count)
@@ -152,25 +192,15 @@ ULONG ndif_rx_input(APTR stackctx, const struct NetDevRxDesc *descs, ULONG count
                 continue;
             }
 
-            struct NdRxWrap *w = ndi->ndi_FreeWraps;
-            if (w == NULL)
+            struct pbuf *p = ndif_rx_wrap(ndi, d);
+            if (p == NULL)
+                p = ndif_rx_pbuf_low(ndi, d);
+            if (p == NULL)
             {
                 rxgro_flush_all(&ndi->ndi_Gro); /* held frames are consumed: deliver */
                 netstack_unlock();
-                return consumed; /* backpressure: driver recycles the tail */
+                return consumed; /* the driver recycles the rest and counts it as dropped */
             }
-            ndi->ndi_FreeWraps = w->nrw_Next;
-            ndi->ndi_WrapsOut++;
-
-            w->nrw_Cookie = d->nrd_Cookie;
-            w->nrw_Pc.custom_free_function = ndif_rx_pbuf_freed;
-#ifdef DEBUG
-            w->nrw_Live = 1;
-#endif
-
-            struct pbuf *p = pbuf_alloced_custom(PBUF_RAW, (u16_t)d->nrd_Len,
-                                                 PBUF_REF, &w->nrw_Pc,
-                                                 d->nrd_Data, (u16_t)d->nrd_Len);
             consumed++;
 
             rxgro_input(&ndi->ndi_Gro, p, &ndi->ndi_GroMeta[i], gro);

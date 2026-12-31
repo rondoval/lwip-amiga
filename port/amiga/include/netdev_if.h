@@ -12,7 +12,8 @@
  *       pseudo-header seed when the driver offloads, one extra pbuf_ref
  *       held until nso_TxDone frees it.
  *   RX: driver buffers wrapped as custom pbufs (zero copy); pbuf free
- *       recycles the buffer to the driver via ndo_RxRelease.
+ *       recycles the buffer to the driver via ndo_RxRelease. When the stack
+ *       holds too many of them, frames are copied instead (netdev_rxcopy.c).
  *
  * Locking: the nso_* callbacks (driver task) take the netstack core lock
  * before entering lwIP; linkoutput is called by lwIP under that same lock.
@@ -176,5 +177,13 @@ void netdevif_dma_free(struct NetdevIf *ndi, APTR ptr, ULONG size);
  * manual ARP table mutations (SIOCSARP/SIOCDARP). Caller holds the core
  * lock; the cache refills lazily through the slow path. */
 void netdevif_hh_invalidate(struct NetdevIf *ndi);
+
+/* TRUE when copies of received frames (netdev_rxcopy.c) take more than half of
+ * the memory they may: no time to invite more data. Under the core lock. */
+BOOL netdevif_rx_memory_low(void);
+
+/* Give the memory pool of those copies back to the system. For the stack
+ * task's final teardown, under the core lock. */
+void netdevif_rxcopy_release(void);
 
 #endif /* LWIPAMIGA_NETDEV_IF_H */
