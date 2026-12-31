@@ -20,6 +20,7 @@
 #include <debug.h>
 
 #include "netstack.h"
+#include "netdev_if.h"
 #include "netif_base.h"
 #include "nsprof.h"
 
@@ -452,6 +453,42 @@ LONG bsd_sendmsg(LONG sock asm("d0"), APTR msg asm("a0"), LONG flags asm("d1"),
 
 /* ----------------------------------------------------------------- recv --- */
 
+/* A program that reads at least half its receive window within this time
+ * may need a larger one. */
+#define SB_RX_WINDOW_TICKS (250u / NETSTACK_TICK_MS)
+
+/* Decide whether @s needs a larger receive window: the program has just read
+ * @bytes. The window is what the peer may send before it hears from us again,
+ * so on a fast or a long line a small one leaves the peer waiting. It is also
+ * what a program that stops reading leaves in memory, so only reading makes it
+ * grow. It doubles when, within SB_RX_WINDOW_TICKS, the program has read half
+ * of it and has left less than half unread: then the program keeps up, and the
+ * window may be what holds the connection back.
+ * It never shrinks: the peer may already have sent what it was promised.
+ * Core lock held. */
+static void sb_rx_window(struct SbSocket *s, ULONG bytes)
+{
+    struct tcp_pcb *pcb = s->pcb.tcp;
+    if (pcb == NULL || TCP_WND_MAX(pcb) == TCP_WND)
+        return;
+
+    ULONG now = s->rootBase->stackTicks;
+    if (now - s->rxReadTick >= SB_RX_WINDOW_TICKS)
+    {
+        s->rxReadTick = now;
+        s->rxReadBytes = 0;
+    }
+    s->rxReadBytes += bytes;
+
+    ULONG half = TCP_WND_MAX(pcb) / 2;
+    if (s->rxReadBytes < half || s->rxBytes >= half || netdevif_rx_memory_low())
+        return;
+
+    tcp_rcv_wnd_grow(pcb);
+    s->rxReadTick = now;
+    s->rxReadBytes = 0;
+}
+
 static LONG sb_tcp_recv(struct SocketBase *base, struct SbSocket *s,
                         UBYTE *buf, LONG len, LONG flags)
 {
@@ -695,6 +732,7 @@ static LONG sb_tcp_recv(struct SocketBase *base, struct SbSocket *s,
         if (acked > 0)
         {
             PERF_T0(&ns_perf, t_ack);
+            sb_rx_window(s, acked); /* first: tcp_recved announces the result */
             while (acked > 0 && s->pcb.tcp != NULL)
             {
                 u16_t n = (acked > 0xFFFF) ? 0xFFFF : (u16_t)acked;

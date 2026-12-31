@@ -602,6 +602,10 @@ struct SbSocket
     struct pbuf *rxqTail;
     ULONG rxBytes;
 
+    /* how fast the program reads (sb_rx_window) */
+    ULONG rxReadBytes; /* read in the current period */
+    ULONG rxReadTick;  /* stackTicks when that period began */
+
     /* TCP urgent data (MSG_OOB). rxNextSeq tracks the absolute seqno of the
      * next byte sb_tcp_recv_cb will enqueue (origin set at connect/accept),
      * mapping the pcb's rcv_up mark onto the byte queue. oobMarkDist counts

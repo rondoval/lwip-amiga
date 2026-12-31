@@ -55,7 +55,13 @@ table included — so every opening task gets its own `errno`, fd table, wait si
 - **TX** copies app data into the DMA-backed lwIP heap (`tcp_write(..., COPY)` +
   `tcp_output`; UDP/RAW allocate a `PBUF_RAM`). **RX** keeps the driver's zero-copy pbufs
   until the app buffer — one copy, done with `pbuf_copy_partial`, then `tcp_recved`
-  reopens the window.
+  reopens the window. (When the driver runs low on buffers the glue copies the frame
+  first, see layer 3.)
+- **The TCP receive window follows the program** (`sb_rx_window` in `sb_io.c`). The window
+  is how much unread data the peer may send. It starts at 64 KB (`TCP_WND_INITIAL`) and
+  doubles, up to 1 MB (`TCP_WND`), when the program read half of it within 250 ms and left
+  less than half of it unread. It stops growing while copied frames hold more than half the
+  memory they may take. It never shrinks: a peer may already have sent what it was promised.
 - **Blocking model** (`sb_socket.c`): lwIP completion callbacks record readiness/events
   under the lock and `Signal()` the owning task. A blocking call clears its signal under
   the lock before waiting, so a wakeup can never be missed. A wake whose signals are all
@@ -202,8 +208,8 @@ merging (not concatenating) the queues in `tcp_rexmit_rto_prepare`.
   retransmit after 200 ms, and that spurious timeout collapses their congestion
   window for the next request. `tcp_fasttmr()` counts nothing in ticks, so RTO,
   persist and keepalive stay on lwIP's own 500 ms base. (3) With (1) doing the
-  acknowledging, `TCP_WND_UPDATE_THRESHOLD` is a quarter of the window instead of
-  lwIP's 4·MSS: the explicit window update in `tcp_recved` no longer fires on every
+  acknowledging, a window update waits for a quarter of the connection's own window
+  (`TCP_WND_UPDATE_THRESHOLD` and `rcv_wnd_max`) instead of lwIP's 4·MSS: the explicit window update in `tcp_recved` no longer fires on every
   application read. An ACK is expensive here — a lone frame drains the TX ring, so
   each costs a TX-done interrupt and a unit-task wakeup on top of its own
   transmission. Host tests: `test/ackagg`.
@@ -250,6 +256,15 @@ knowledge the exec side doesn't have).
   on the driver's unit task alone), then, under the lock, wraps each surviving buffer as
   a zero-copy `pbuf_custom` and feeds `ethernet_input`. Freeing the pbuf calls
   `ndo_RxRelease(cookie)`, recycling the buffer to the driver.
+- **RX when programs do not read** (`ndif_rx_pbuf_low`, `netdev_rxcopy.c`): unread data
+  keeps driver buffers, and a driver without buffers drops every frame, other connections'
+  included. So there are fewer wrappers than spare buffers: one RX ring's worth always stays
+  with the driver. When the wrappers run out, a frame is copied into a Fast RAM pool and
+  its buffer goes straight back. The copies may take 1/16 of the Fast RAM that is free,
+  recomputed at most once per tick, because the Amiga has no swap. At that limit one
+  connection drops the data it received out of order (`pbuf_free_ooseq`; its peer sends it
+  again). If that does not help, the rest of the batch is refused, the driver counts it as
+  dropped, and the log gets one line per episode. Hardware test: `src/rxstall`.
 - **Link**: `nso_LinkChange` drives `netif_set_link_up`/`down`.
 
 ## Layer 3b — the SANA-II backend (`port/amiga/sana2_*.c`, `src/bsdsocket/sb_sana.c`)

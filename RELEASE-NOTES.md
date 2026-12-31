@@ -17,12 +17,25 @@ Nothing to change in your configuration.
 - **Receiving takes less CPU time.** On a CM4 the CPU was 27 % busy instead of
   36 % with a UDP stream of 230 Mbit/s, and 42 % instead of 44 % with a TCP
   download of 855 Mbit/s. After an idea by flype44.
+- **A program that stops reading no longer takes the network from the others.**
+  Eight paused downloads were enough to stop all other traffic, and they could
+  not go on themselves either. Their data now moves to ordinary memory, at most
+  1/16 of the free Fast RAM. After a change by flype44.
+- **A download takes memory only as its program reads.** Each connection starts
+  with room for 64 KB of unread data, which grows to 1 MB while the program
+  keeps up. It was 1 MB from the start.
+- **Downloads from devices without TCP window scaling no longer pause every
+  64 KB.** These are mostly old or very small systems. The stack did not tell
+  them when the program had read its data.
 
 ---
 
 ## For developers
 
 - Building needs emu68-common 3.0.
+- The lwIP fork has a new option, `LWIP_TCP_RCV_WND_GROW`, on in this build: a
+  connection's receive window starts at `TCP_WND_INITIAL`, and the port raises
+  it with `tcp_rcv_wnd_grow()`.
 - A profile build takes its clock from the device tree. Without one, the stack does not start
   in such a build.
 

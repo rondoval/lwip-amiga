@@ -171,7 +171,9 @@
  * Cost: the RX hold budget (4*ceil(TCP_WND/TCP_MSS)+64 wraps, netdev_if.c) and
  * the send-side seg pool scale with this — ~6 MB of genet RX buffers now.
  * Bigger is wasted until received-SACK recovery and the ns_Core lock ceiling
- * land (docs/TODO.md). */
+ * land (docs/TODO.md).
+ * This is the most a connection gets; it starts smaller, see
+ * LWIP_TCP_RCV_WND_GROW below. */
 #define TCP_RCV_SCALE                   5
 #define TCP_WND                         (1024 * 1024)
 #define TCP_SND_BUF                     (1024 * 1024)
@@ -199,8 +201,15 @@
  * lone frame drains the TX ring, so each one also costs a TX-done interrupt
  * and a unit-task wakeup (measured: +1000 ACKs/s = -6 % bulk RX). A quarter of
  * the window keeps the peer's view within 25 % of the truth; smaller changes
- * ride on the next segment we send, which now leaves with every aggregate. */
+ * ride on the next segment we send, which now leaves with every aggregate.
+ * tcp_recved() lowers it to a quarter of the connection's own window. */
 #define TCP_WND_UPDATE_THRESHOLD        (TCP_WND / 4)
+/* Start every connection with a 64 KB receive window (fork addition) and
+ * enlarge it, up to TCP_WND, when the program reads fast enough to need more:
+ * sb_rx_window() in sb_io.c decides. The window is what a peer may send before
+ * the program reads any of it, so a program that stops reading holds 64 KB of
+ * received data instead of 1 MB. */
+#define LWIP_TCP_RCV_WND_GROW           1
 /* TCP urgent data (fork addition): sb_io.c's MSG_OOB paths arm the TX mark
  * and consume the RX mark; all policy (excision, SO_OOBINLINE, SIOCATMARK)
  * lives in the bsdsocket layer. */
