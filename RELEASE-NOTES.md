@@ -24,6 +24,9 @@ Nothing to change in your configuration.
 - **A download takes memory only as its program reads.** Each connection starts
   with room for 64 KB of unread data, which grows to 1 MB while the program
   keeps up. It was 1 MB from the start.
+- **Programs no longer crash at random right after opening the library.** A
+  program's first socket calls could run left-over code of a program that had
+  ended. Found by Sdursun.
 - **Downloads from devices without TCP window scaling no longer pause every
   64 KB.** These are mostly old or very small systems. The stack did not tell
   them when the program had read its data.

@@ -206,6 +206,9 @@ struct SocketBase *LibOpen(ULONG version asm("d0"), struct SocketBase *base asm(
         return NULL;
     }
     memcpy(mem, (UBYTE *)root - negSize, negSize + posSize);
+    /* The jump table is code, and this memory may have held other code before:
+     * without this the CPU, or Emu68, may still run that. */
+    CacheClearE(mem, negSize, CACRF_ClearI | CACRF_ClearD);
 
     struct SocketBase *b = (struct SocketBase *)(mem + negSize);
     b->root = root;
