@@ -8,39 +8,25 @@ Nothing to change in your configuration.
 
 ## Bug fixes / Improvements
 
-- **Uploads no longer stop for a second or more when a few packets are lost.**
-  A single fast upload could stand still for one to three seconds each time it
-  reached the speed of the line, on a local network too. Contributed by flype44.
-- **Uploads to distant servers recover much faster from lost packets.** With a
-  delay of 50 to 100 ms, an upload crept along for many seconds after the first
-  loss.
-- **Receiving takes less CPU time.** On a CM4 the CPU was 27 % busy instead of
-  36 % with a UDP stream of 230 Mbit/s, and 42 % instead of 44 % with a TCP
-  download of 855 Mbit/s. After an idea by flype44.
-- **A program that stops reading no longer takes the network from the others.**
-  Eight paused downloads were enough to stop all other traffic, and they could
-  not go on themselves either. Their data now moves to ordinary memory, at most
-  1/16 of the free Fast RAM. After a change by flype44.
-- **A download takes memory only as its program reads.** Each connection starts
-  with room for 64 KB of unread data, which grows to 1 MB while the program
-  keeps up. It was 1 MB from the start.
-- **Programs no longer crash at random right after opening the library.** A
-  program's first socket calls could run left-over code of a program that had
-  ended. Found by Sdursun.
-- **Downloads from devices without TCP window scaling no longer pause every
-  64 KB.** These are mostly old or very small systems. The stack did not tell
-  them when the program had read its data.
+- **Uploads no longer stop for a second or more when a few packets are lost,** and uploads to
+  distant servers recover much faster. Contributed by flype44.
+- **Downloads from old or very small systems no longer pause every 64 KB.**
+- **A program that stops reading no longer takes the network from the others.** Eight paused
+  downloads were enough for that. After a change by flype44.
+- **Programs no longer crash at random right after they open the library.** Found by Sdursun.
+- **Receiving takes less CPU time:** 27 % instead of 36 % of a CM4 for a UDP stream of 230 Mbit/s.
+  After an idea by flype44.
+- **Downloads take less memory.** A connection starts with 64 KB and grows to 1 MB when its program
+  keeps up.
 
 ---
 
 ## For developers
 
 - Building needs emu68-common 3.0.
-- The lwIP fork has a new option, `LWIP_TCP_RCV_WND_GROW`, on in this build: a
-  connection's receive window starts at `TCP_WND_INITIAL`, and the port raises
-  it with `tcp_rcv_wnd_grow()`.
-- A profile build takes its clock from the device tree. Without one, the stack does not start
-  in such a build.
+- The lwIP fork has a new option, `LWIP_TCP_RCV_WND_GROW`, on in this build: a connection's receive
+  window starts at `TCP_WND_INITIAL`, and the port raises it with `tcp_rcv_wnd_grow()`.
+- A profile build takes its clock from the device tree and does not start without one.
 
 ---
 
